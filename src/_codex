@@ -1,0 +1,802 @@
+#compdef codex
+# ------------------------------------------------------------------------------
+# Completion script for OpenAI Codex CLI
+# https://github.com/openai/codex
+# ------------------------------------------------------------------------------
+
+_codex_exec() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'resume:Resume a previous session by id or pick the most recent with --last'
+    'review:Run a code review against the current repository'
+    'help:Display help for command'
+  )
+  local -a exec_opts=(
+    '--skip-git-repo-check[Allow running Codex outside a Git repository]'
+    '--ephemeral[Run without persisting session files to disk]'
+    '--ignore-user-config[Do not load config.toml]'
+    '--ignore-rules[Do not load user or project execpolicy .rules files]'
+    '--output-schema[JSON Schema file describing the final response shape]:file:_files'
+    '--json[Print events to stdout as JSONL]'
+    '(-o --output-last-message)'{-o,--output-last-message}'[File where the last agent message should be written]:file:_files'
+    '(-m --model)'{-m,--model}'[Model the agent should use]:model'
+    '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and run unsandboxed]'
+    '--dangerously-bypass-hook-trust[Run enabled hooks without persisted hook trust]'
+    '--strict-config[Error on unrecognized config.toml fields]'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    $exec_opts \
+    '*'{-i,--image}'[Image to attach to the initial prompt]:file:_files' \
+    '--oss[Use open-source provider]' \
+    '--local-provider[Local provider to use with --oss]:provider:(lmstudio ollama)' \
+    '(-p --profile)'{-p,--profile}'[Config profile to layer on top of the base config]:profile' \
+    '(-s --sandbox)'{-s,--sandbox}'[Sandbox policy for model-generated shell commands]:policy:(read-only workspace-write danger-full-access)' \
+    '(-C --cd)'{-C,--cd}'[Working root directory for the agent]:directory:_directories' \
+    '*--add-dir[Additional writable directory]:directory:_directories' \
+    '--color[Color settings for the output]:color:(always never auto)' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '(-V --version)'{-V,--version}'[Print version]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'exec command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        resume)
+          _arguments \
+            $codex_common_opts \
+            $exec_opts \
+            '--last[Continue the most recent session without showing the picker]' \
+            '--all[Show all sessions]' \
+            '*'{-i,--image}'[Image to attach to the initial prompt]:file:_files' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::session id or name' \
+            '::prompt'
+          ;;
+        review)
+          _arguments \
+            $codex_common_opts \
+            $exec_opts \
+            '--uncommitted[Review staged, unstaged, and untracked changes]' \
+            '--base[Review changes against the given base branch]:branch' \
+            '--commit[Review the changes introduced by a commit]:sha' \
+            '--title[Commit title to display in the review summary]:title' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::prompt'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_login() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'status:Show login status'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '--with-api-key[Read the API key from stdin]' \
+    '--with-access-token[Read the access token from stdin]' \
+    '--device-auth[Use device authorization flow]' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'login command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        status)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_mcp() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'list:List configured MCP servers'
+    'get:Get details about an MCP server'
+    'add:Add an MCP server'
+    'remove:Remove an MCP server'
+    'login:Authenticate with an MCP server'
+    'logout:Clear stored credentials for an MCP server'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'mcp command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        list)
+          _arguments $codex_common_opts '--json[Output as JSON]' '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        get)
+          _arguments $codex_common_opts '--json[Output as JSON]' '(-h --help)'{-h,--help}'[Display help]' ':name'
+          ;;
+        add)
+          _arguments \
+            $codex_common_opts \
+            '*--env[Set environment variables]:key=value' \
+            '--url[URL of a streamable HTTP server]:url' \
+            '--bearer-token-env-var[Environment variable holding the bearer token]:env var' \
+            '--oauth-client-id[OAuth client ID]:client id' \
+            '--oauth-resource[OAuth resource]:resource' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':name' \
+            '*:command argument:_files'
+          ;;
+        remove)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]' ':name'
+          ;;
+        login)
+          _arguments \
+            $codex_common_opts \
+            '--scopes[Comma-separated OAuth scopes to request]:scopes' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':name'
+          ;;
+        logout)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]' ':name'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_plugin() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'add:Install a plugin from a configured marketplace snapshot'
+    'list:List plugins available from configured marketplace snapshots'
+    'marketplace:Manage configured plugin marketplaces'
+    'remove:Remove an installed plugin from local config and cache'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'plugin command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        add)
+          _arguments \
+            $codex_common_opts \
+            '(-m --marketplace)'{-m,--marketplace}'[Marketplace to install from]:marketplace' \
+            '--json[Output as JSON]' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':plugin'
+          ;;
+        list)
+          _arguments \
+            $codex_common_opts \
+            '(-m --marketplace)'{-m,--marketplace}'[Marketplace to list from]:marketplace' \
+            '--json[Output as JSON]' \
+            '--available[Include plugins that are not installed]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        remove)
+          _arguments \
+            $codex_common_opts \
+            '(-m --marketplace)'{-m,--marketplace}'[Marketplace the plugin was installed from]:marketplace' \
+            '--json[Output as JSON]' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':plugin'
+          ;;
+        marketplace)
+          _codex_plugin_marketplace
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_plugin_marketplace() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'add:Add a local or Git marketplace to the configured sources'
+    'list:List configured plugin marketplaces and their roots'
+    'upgrade:Refresh configured Git marketplace snapshots'
+    'remove:Remove a configured marketplace source by name'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'marketplace command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        add)
+          _arguments \
+            $codex_common_opts \
+            '--ref[Git ref to fetch for Git marketplace sources]:ref' \
+            '*--sparse[Sparse checkout path for Git marketplace sources]:path' \
+            '--json[Output as JSON]' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':source:_files'
+          ;;
+        list)
+          _arguments $codex_common_opts '--json[Output as JSON]' '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        upgrade)
+          _arguments $codex_common_opts '--json[Output as JSON]' '(-h --help)'{-h,--help}'[Display help]' '::marketplace name'
+          ;;
+        remove)
+          _arguments $codex_common_opts '--json[Output as JSON]' '(-h --help)'{-h,--help}'[Display help]' ':marketplace name'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_app_server() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'daemon:Manage the local app-server daemon'
+    'proxy:Proxy stdio bytes to the running app-server control socket'
+    'generate-ts:Generate TypeScript bindings for the app server protocol'
+    'generate-json-schema:Generate JSON Schema for the app server protocol'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '--strict-config[Error on unrecognized config.toml fields]' \
+    '--listen[Transport endpoint URL]:url' \
+    '--stdio[Use stdio as the transport]' \
+    '--analytics-default-enabled[Enable analytics by default]' \
+    '--ws-auth[Websocket auth mode for non-loopback listeners]:mode:(capability-token signed-bearer-token)' \
+    '--ws-token-file[Absolute path to the capability-token file]:path:_files' \
+    '--ws-token-sha256[Hex-encoded SHA-256 digest of the capability token]:hex' \
+    '--ws-shared-secret-file[Absolute path to the shared secret file]:path:_files' \
+    '--ws-issuer[Expected issuer for signed JWT bearer tokens]:issuer' \
+    '--ws-audience[Expected audience for signed JWT bearer tokens]:audience' \
+    '--ws-max-clock-skew-seconds[Maximum clock skew when validating JWT bearer tokens]:seconds' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'app-server command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        daemon)
+          _codex_app_server_daemon
+          ;;
+        proxy)
+          _arguments \
+            $codex_common_opts \
+            '--sock[Path to the app-server Unix domain socket]:path:_files' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        generate-ts)
+          _arguments \
+            $codex_common_opts \
+            '(-o --out)'{-o,--out}'[Output directory for generated .ts files]:directory:_directories' \
+            '(-p --prettier)'{-p,--prettier}'[Path to the Prettier executable]:path:_files' \
+            '--experimental[Include experimental methods and fields]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        generate-json-schema)
+          _arguments \
+            $codex_common_opts \
+            '(-o --out)'{-o,--out}'[Output directory for the schema bundle]:directory:_directories' \
+            '--experimental[Include experimental methods and fields]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_app_server_daemon() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'bootstrap:Install durable local app-server management for SSH-driven use'
+    'start:Start the local app server daemon if not already running'
+    'restart:Restart the local app server daemon'
+    'enable-remote-control:Enable remote control for the managed daemon'
+    'disable-remote-control:Disable remote control for the managed daemon'
+    'stop:Stop the local app server daemon'
+    'version:Print local CLI and running app-server versions as JSON'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'daemon command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        bootstrap)
+          _arguments \
+            $codex_common_opts \
+            '--remote-control[Launch the managed app-server with remote control enabled]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        *)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_remote_control() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'start:Start the app-server daemon with remote control enabled'
+    'stop:Stop the app-server daemon'
+    'pair:Create and print a short-lived manual pairing code'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '--json[Emit machine-readable JSON]' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'remote-control command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        start|stop|pair)
+          _arguments \
+            $codex_common_opts \
+            '--json[Emit machine-readable JSON]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_sandbox() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+
+  _arguments -C \
+    $codex_common_opts \
+    '--sandbox-state-json[Sandbox state JSON to apply directly]:json' \
+    '*--sandbox-state-readable-root[Add a readable root to the supplied sandbox state]:directory:_directories' \
+    '--sandbox-state-disable-network[Disable direct network access in the supplied sandbox state]' \
+    '(-P --permission-profile)'{-P,--permission-profile}'[Named permissions profile to apply]:name' \
+    '(-p --profile)'{-p,--profile}'[Config profile to layer on top of the base config]:profile' \
+    '(-C --cd)'{-C,--cd}'[Working directory for profile resolution and command execution]:directory:_directories' \
+    '--include-managed-config[Include managed requirements when resolving a permissions profile]' \
+    '*--allow-unix-socket[Allow AF_UNIX sockets rooted at this path]:path:_files' \
+    '--log-denials[Capture and print macOS sandbox denials after exit]' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '*::command:_normal'
+}
+
+_codex_debug() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'models:Render the raw model catalog as JSON'
+    'app-server:Debug the app server'
+    'prompt-input:Render the model-visible prompt input list as JSON'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'debug command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        models)
+          _arguments \
+            $codex_common_opts \
+            '--bundled[Use the bundled model catalog]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        app-server)
+          _codex_debug_app_server
+          ;;
+        prompt-input)
+          _arguments \
+            $codex_common_opts \
+            '*'{-i,--image}'[Image to attach to the prompt]:file:_files' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::prompt'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_debug_app_server() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'send-message-v2:Send a user message to the app server'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'debug app-server command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        send-message-v2)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]' ':message'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_resume() {
+  _arguments \
+    $codex_common_opts \
+    $codex_session_opts \
+    $codex_remote_opts \
+    $codex_tui_opts \
+    '--last[Continue the most recent session without showing the picker]' \
+    '--all[Show all sessions]' \
+    '--include-non-interactive[Include non-interactive sessions in the picker and --last selection]' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '(-V --version)'{-V,--version}'[Print version]' \
+    '::session id or name' \
+    '::prompt'
+}
+
+_codex_fork() {
+  _arguments \
+    $codex_common_opts \
+    $codex_session_opts \
+    $codex_remote_opts \
+    $codex_tui_opts \
+    '--last[Fork the most recent session without showing the picker]' \
+    '--all[Show all sessions]' \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '(-V --version)'{-V,--version}'[Print version]' \
+    '::session id' \
+    '::prompt'
+}
+
+_codex_cloud() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'exec:Submit a new Codex Cloud task without launching the TUI'
+    'status:Show the status of a Codex Cloud task'
+    'list:List Codex Cloud tasks'
+    'apply:Apply the diff for a Codex Cloud task locally'
+    'diff:Show the unified diff for a Codex Cloud task'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '(-V --version)'{-V,--version}'[Print version]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'cloud command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        exec)
+          _arguments \
+            $codex_common_opts \
+            '--env[Environment ID to run the task in]:environment id' \
+            '--attempts[Number of attempts]:attempts' \
+            '--branch[Branch to base the task on]:branch' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::query'
+          ;;
+        status)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]' ':task id'
+          ;;
+        list)
+          _arguments \
+            $codex_common_opts \
+            '--env[Filter tasks by environment ID]:environment id' \
+            '--limit[Maximum number of tasks to return]:n' \
+            '--cursor[Pagination cursor]:cursor' \
+            '--json[Output as JSON]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        apply|diff)
+          _arguments \
+            $codex_common_opts \
+            '--attempt[Attempt number to use]:n' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':task id'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_features() {
+  local curcontext="$curcontext" state state_descr line
+  typeset -A opt_args
+  local -a subcmds=(
+    'list:List known features with their stage and effective state'
+    'enable:Enable a feature in config.toml'
+    'disable:Disable a feature in config.toml'
+    'help:Display help for command'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '1: :->cmds' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmds)
+      _describe 'features command' subcmds
+      ;;
+    args)
+      case "$words[1]" in
+        list)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        enable|disable)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]' ':feature'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_codex() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a codex_common_opts=(
+    '*'{-c,--config}'[Override a configuration value (dotted key=value, TOML-parsed)]:key=value'
+    '*--enable[Enable a feature]:feature'
+    '*--disable[Disable a feature]:feature'
+  )
+  local -a codex_session_opts=(
+    '*'{-i,--image}'[Image to attach to the initial prompt]:file:_files'
+    '(-m --model)'{-m,--model}'[Model the agent should use]:model'
+    '--oss[Use open-source provider]'
+    '--local-provider[Local provider to use with --oss]:provider:(lmstudio ollama)'
+    '(-p --profile)'{-p,--profile}'[Config profile to layer on top of the base config]:profile'
+    '(-s --sandbox)'{-s,--sandbox}'[Sandbox policy for model-generated shell commands]:policy:(read-only workspace-write danger-full-access)'
+    '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and run unsandboxed]'
+    '--dangerously-bypass-hook-trust[Run enabled hooks without persisted hook trust]'
+    '(-C --cd)'{-C,--cd}'[Working root directory for the agent]:directory:_directories'
+    '*--add-dir[Additional writable directory]:directory:_directories'
+    '--strict-config[Error on unrecognized config.toml fields]'
+  )
+  local -a codex_remote_opts=(
+    '--remote[Connect the TUI to a remote app server endpoint]:address'
+    '--remote-auth-token-env[Environment variable holding the remote bearer token]:env var'
+  )
+  local -a codex_tui_opts=(
+    '(-a --ask-for-approval)'{-a,--ask-for-approval}'[When the model requires human approval]:policy:(untrusted on-request never)'
+    '--search[Enable live web search]'
+    '--no-alt-screen[Disable alternate screen mode]'
+  )
+
+  _arguments -C \
+    $codex_common_opts \
+    $codex_session_opts \
+    $codex_remote_opts \
+    $codex_tui_opts \
+    '(-h --help)'{-h,--help}'[Display help]' \
+    '(-V --version)'{-V,--version}'[Print version]' \
+    '1: :_codex_commands' \
+    '*::arg:->args'
+
+  case "$state" in
+    args)
+      case "$words[1]" in
+        exec|e)          _codex_exec ;;
+        review)
+          _arguments \
+            $codex_common_opts \
+            '--uncommitted[Review staged, unstaged, and untracked changes]' \
+            '--base[Review changes against the given base branch]:branch' \
+            '--commit[Review the changes introduced by a commit]:sha' \
+            '--title[Commit title to display in the review summary]:title' \
+            '--strict-config[Error on unrecognized config.toml fields]' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::prompt'
+          ;;
+        login)           _codex_login ;;
+        logout)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        mcp)             _codex_mcp ;;
+        plugin)          _codex_plugin ;;
+        mcp-server)
+          _arguments \
+            $codex_common_opts \
+            '--strict-config[Error on unrecognized config.toml fields]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        app-server)      _codex_app_server ;;
+        remote-control)  _codex_remote_control ;;
+        app)
+          _arguments \
+            $codex_common_opts \
+            '--download-url[Override the app installer download URL]:url' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::path:_directories'
+          ;;
+        completion)
+          _arguments \
+            $codex_common_opts \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            '::shell:(bash elvish fish powershell zsh)'
+          ;;
+        update)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        doctor)
+          _arguments \
+            $codex_common_opts \
+            '--json[Emit a redacted machine-readable report]' \
+            '--summary[Only show grouped check rows and the final count summary]' \
+            '--all[Expand long lists in detailed human output]' \
+            '--no-color[Disable ANSI color in human output]' \
+            '--ascii[Use ASCII status labels and separators]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        sandbox)         _codex_sandbox ;;
+        debug)           _codex_debug ;;
+        apply|a)
+          _arguments $codex_common_opts '(-h --help)'{-h,--help}'[Display help]' ':task id'
+          ;;
+        resume)          _codex_resume ;;
+        archive)
+          _arguments \
+            $codex_common_opts \
+            $codex_session_opts \
+            $codex_remote_opts \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':session'
+          ;;
+        delete)
+          _arguments \
+            $codex_common_opts \
+            $codex_session_opts \
+            $codex_remote_opts \
+            '--force[Delete without prompting]' \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':session'
+          ;;
+        unarchive)
+          _arguments \
+            $codex_common_opts \
+            $codex_session_opts \
+            $codex_remote_opts \
+            '(-h --help)'{-h,--help}'[Display help]' \
+            ':session'
+          ;;
+        fork)            _codex_fork ;;
+        cloud)           _codex_cloud ;;
+        exec-server)
+          _arguments \
+            $codex_common_opts \
+            '--strict-config[Error on unrecognized config.toml fields]' \
+            '--listen[Transport endpoint URL]:url' \
+            '--remote[Register this exec-server as a remote environment]:url' \
+            '--environment-id[Environment ID to attach to when registering remotely]:id' \
+            '--name[Human-readable environment name]:name' \
+            '--use-agent-identity-auth[Use Agent Identity auth from CODEX_ACCESS_TOKEN]' \
+            '(-h --help)'{-h,--help}'[Display help]'
+          ;;
+        features)        _codex_features ;;
+      esac
+      ;;
+  esac
+}
+
+_codex_commands() {
+  local -a commands=(
+    'exec:Run Codex non-interactively'
+    'review:Run a code review non-interactively'
+    'login:Manage login'
+    'logout:Remove stored authentication credentials'
+    'mcp:Manage external MCP servers for Codex'
+    'plugin:Manage Codex plugins'
+    'mcp-server:Start Codex as an MCP server (stdio)'
+    'app-server:Run the app server or related tooling'
+    'remote-control:Manage the app-server daemon with remote control enabled'
+    'app:Launch the Codex desktop app'
+    'completion:Generate shell completion scripts'
+    'update:Update Codex to the latest version'
+    'doctor:Diagnose local Codex installation, config, auth, and runtime health'
+    'sandbox:Run commands within a Codex-provided sandbox'
+    'debug:Debugging tools'
+    'apply:Apply the latest diff produced by Codex agent to the working tree'
+    'resume:Resume a previous interactive session'
+    'archive:Archive a saved session by id or session name'
+    'delete:Permanently delete a saved session by id or session name'
+    'unarchive:Unarchive a saved session by id or session name'
+    'fork:Fork a previous interactive session'
+    'cloud:Browse tasks from Codex Cloud and apply changes locally'
+    'exec-server:Run the standalone exec-server service'
+    'features:Inspect feature flags'
+  )
+  _describe 'command' commands
+}
+
+_codex "$@"
+
+# Local Variables:
+# mode: Shell-Script
+# sh-indentation: 2
+# indent-tabs-mode: nil
+# sh-basic-offset: 2
+# End:
+# vim: ft=zsh sw=2 ts=2 et
